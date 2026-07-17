@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Наше Кафе — QR Меню</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5; }
+        h1 { text-align: center; color: #333; }
+        .table-info { text-align: center; font-weight: bold; margin-bottom: 20px; color: #666; }
+        .menu-item { background: white; padding: 15px; margin-bottom: 10px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; }
+        .item-details h3 { margin: 0 0 5px 0; }
+        .item-details p { margin: 0; color: #888; font-size: 14px; }
+        .btn-add { background: #007bff; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; }
+        .btn-add:active { background: #0056b3; }
+        .cart-section { margin-top: 30px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .cart-item { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; }
+        .btn-order { background: #28a745; color: white; border: none; width: 100%; padding: 12px; border-radius: 5px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 15px; }
+        .btn-order:active { background: #218838; }
+    </style>
+</head>
+<body>
+
+    <h1>KAFE "BASILIC"</h1>
+    <div class="table-info" id="table-display">Стол: сканирование...</div>
+
+    <div id="menu-container">
+        <!-- Блюдо 1 -->
+        <div class="menu-item">
+            <div class="item-details">
+                <h3>Плов Ташкентский</h3>
+                <p>15,000 вон</p>
+            </div>
+            <button class="btn-add" onclick="addToCart('Плов', 15000)">+ Добавить</button>
+        </div>
+        <!-- Блюдо 2 -->
+        <div class="menu-item">
+            <div class="item-details">
+                <h3>Шашлык из говядины</h3>
+                <p>8,000 вон</p>
+            </div>
+            <button class="btn-add" onclick="addToCart('Шашлык', 8000)">+ Добавить</button>
+        </div>
+        <!-- Блюдо 3 -->
+        <div class="menu-item">
+            <div class="item-details">
+                <h3>КУКСИ (1п)</h3>
+                <p>5,000 вон</p>
+            </div>
+            <button class="btn-add" onclick="addToCart('Компот', 5000)">+ Добавить</button>
+        </div>
+    </div>
+
+    <!-- Корзина -->
+    <div class="cart-section">
+        <h3>Ваш заказ:</h3>
+        <div id="cart-items"></div>
+        <hr>
+        <div style="display: flex; justify-content: space-between; font-weight: bold;">
+            <span>Итого:</span>
+            <span id="total-price">0 вон</span>
+        </div>
+        <button class="btn-order" onclick="sendOrder()">Оформить и оплатить на кассе</button>
+    </div>
+
+    <script>
+        // Имитируем получение номера стола из URL (например, index.html?table=5)
+        const urlParams = new URLSearchParams(window.location.search);
+        const tableNum = urlParams.get('table') || 'Не указан (Тест)';
+        document.getElementById('table-display').innerText = "Стол №: " + tableNum;
+
+        let cart = {};
+
+        function addToCart(name, price) {
+            if (cart[name]) {
+                cart[name].qty += 1;
+            } else {
+                cart[name] = { price: price, qty: 1 };
+            }
+            updateCart();
+        }
+
+        function updateCart() {
+            const cartItemsDiv = document.getElementById('cart-items');
+            cartItemsDiv.innerHTML = '';
+            let total = 0;
+
+            for (let name in cart) {
+                const item = cart[name];
+                const itemTotal = item.price * item.qty;
+                total += itemTotal;
+
+                cartItemsDiv.innerHTML += `
+                    <div class="cart-item">
+                        <span>${name} x${item.qty}</span>
+                        <span>${itemTotal.toLocaleString()} вон</span>
+                    </div>
+                `;
+            }
+            document.getElementById('total-price').innerText = total.toLocaleString() + ' вон';
+        }
+
+        function sendOrder() {
+            if (Object.keys(cart).length === 0) {
+                alert("Ваша корзина пуста!");
+                return;
+            }
+
+            // Формируем текст сообщения для Telegram-бота
+            let message = `🔔 НОВЫЙ ЗАКАЗ!\n📌 Стол №: ${tableNum}\n\n`;
+            let total = 0;
+            for (let name in cart) {
+                const item = cart[name];
+                message += `▪️ ${name} x${item.qty} (${(item.price * item.qty).toLocaleString()} вон)\n`;
+                total += item.price * item.qty;
+            }
+            message += `\n💰 ИТОГО К ОПЛАТЕ: ${total.toLocaleString()} вон\n🟢 Способ: Оплата на кассе`;
+
+            // НАСТРОЙКИ TELEGRAM (Замените на свои данные)
+            const BOT_TOKEN = '8621723759:AAEJS5CQzneAe_-GOo7C4ybuJ8G4_aW2YRE'; // Вставьте токен вашего бота
+            const CHAT_ID = '650620';     // Ваш Chat ID в Telegram (куда слать сообщения)
+
+            const telegramUrl = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`;
+
+            fetch(telegramUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    chat_id: CHAT_ID,
+                    text: message
+                })
+            })
+            .then(response => {
+                if (response.ok) {
+                    alert("Заказ успешно отправлен! Пожалуйста, ожидайте, повара уже готовят.");
+                    cart = {};
+                    updateCart();
+                } else {
+                    alert("Ошибка отправки заказа. Обратитесь к официанту.");
+                }
+            })
+            .catch(err => console.error("Ошибка:", err));
+        }
+    </script>
+</body>
+</html>
